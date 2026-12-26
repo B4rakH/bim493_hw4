@@ -47,6 +47,14 @@ void main() {
     expect(names, ['Bread', 'Tea']);
   });
 
+  test('getAll ignores upper and lower case when ordering', () async {
+    await dao.insert(product('1', name: 'Zebra'));
+    await dao.insert(product('2', name: 'apple'));
+
+    final names = (await dao.getAll()).map((p) => p.productName);
+    expect(names, ['apple', 'Zebra']);
+  });
+
   test('duplicate barcode throws and keeps the original', () async {
     await dao.insert(product('111'));
 

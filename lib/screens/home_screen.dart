@@ -40,7 +40,15 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     _closeKeyboard();
-    final found = await context.read<ProductProvider>().search(barcode);
+    final bool found;
+    try {
+      found = await context.read<ProductProvider>().search(barcode);
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Could not search products. Please try again.');
+      }
+      return;
+    }
     if (found || !mounted) return;
 
     final addNew = await showDialog<bool>(
@@ -65,9 +73,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (addNew == true && mounted) await _openForm(initialBarcode: barcode);
   }
 
-  void _showAll() {
+  Future<void> _showAll() async {
     _barcode.clear();
-    context.read<ProductProvider>().clearSearch();
+    try {
+      await context.read<ProductProvider>().clearSearch();
+    } catch (_) {
+      if (mounted) _showMessage('Could not load products. Please try again.');
+    }
   }
 
   Future<void> _openForm({Product? product, String? initialBarcode}) async {
@@ -108,7 +120,14 @@ class _HomeScreenState extends State<HomeScreen> {
     if (confirmed != true || !mounted) return;
 
     final provider = context.read<ProductProvider>();
-    await provider.delete(product.barcodeNo);
+    try {
+      await provider.delete(product.barcodeNo);
+    } catch (_) {
+      if (mounted) {
+        _showMessage('Could not delete the product. Please try again.');
+      }
+      return;
+    }
     if (!mounted) return;
     if (provider.searchedBarcode == null) _barcode.clear();
     _showMessage('Product deleted');
@@ -199,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
         // Cards grow with the system font size.
-        mainAxisExtent: 70 + MediaQuery.textScalerOf(context).scale(100),
+        mainAxisExtent: 70 + MediaQuery.textScalerOf(context).scale(14) * 7.2,
       ),
       itemCount: products.length,
       itemBuilder: (_, index) {

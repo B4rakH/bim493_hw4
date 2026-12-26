@@ -203,6 +203,19 @@ void main() {
     expect(find.text('open'), findsOneWidget);
   });
 
+  testWidgets('Cancel while saving closes only the form', (tester) async {
+    dao = _SlowDao();
+    await openForm(tester);
+    await fillValidForm(tester);
+    await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ProductFormScreen), findsNothing);
+    expect(find.text('open'), findsOneWidget);
+  });
+
   testWidgets('edit mode is prefilled and updates', (tester) async {
     final product = testProduct('111');
     dao = FakeProductDao([product]);

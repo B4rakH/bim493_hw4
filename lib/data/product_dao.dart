@@ -42,7 +42,7 @@ class ProductDao {
   }
 
   Future<List<Product>> getAll() async {
-    final rows = await _db.query(_table, orderBy: 'ProductName');
+    final rows = await _db.query(_table, orderBy: 'ProductName COLLATE NOCASE');
     return rows.map(Product.fromMap).toList();
   }
 
