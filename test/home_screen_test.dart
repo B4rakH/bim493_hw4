@@ -215,6 +215,8 @@ void main() {
       expect(find.text('Tea'), findsOneWidget);
       expect(find.text('Milk'), findsOneWidget);
       expect(searchText(tester), isEmpty);
+      // The keyboard must not open again and cover the new product.
+      expect(tester.testTextInput.isVisible, isFalse);
     });
 
     testWidgets('empty search shows message until typing', (tester) async {
