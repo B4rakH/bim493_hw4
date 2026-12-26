@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -5,30 +6,81 @@ import '../models/product.dart';
 import '../providers/product_provider.dart';
 import 'product_form_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
-  void _showMessage(BuildContext context, String message) {
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  final _barcode = TextEditingController();
+  String? _searchError;
+
+  @override
+  void dispose() {
+    _barcode.dispose();
+    super.dispose();
+  }
+
+  void _showMessage(String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _openForm(BuildContext context, {Product? product}) async {
+  Future<void> _search() async {
+    final barcode = _barcode.text;
+    if (barcode.isEmpty) {
+      setState(() => _searchError = 'Please enter a barcode');
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+    final found = await context.read<ProductProvider>().search(barcode);
+    if (found || !mounted) return;
+
+    final addNew = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        content: const Text(
+          'Product not found. Would you like to add a new product?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('No'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Yes'),
+          ),
+        ],
+      ),
+    );
+    if (addNew == true && mounted) await _openForm(initialBarcode: barcode);
+  }
+
+  void _showAll() {
+    _barcode.clear();
+    context.read<ProductProvider>().clearSearch();
+  }
+
+  Future<void> _openForm({Product? product, String? initialBarcode}) async {
     final saved = await Navigator.push(
       context,
       MaterialPageRoute<bool>(
-        builder: (_) => ProductFormScreen(product: product),
+        builder: (_) =>
+            ProductFormScreen(product: product, initialBarcode: initialBarcode),
       ),
     );
-    if (saved != true || !context.mounted) return;
-    _showMessage(
-      context,
-      product == null ? 'Product added' : 'Product updated',
-    );
+    if (saved != true || !mounted) return;
+    if (product == null) _barcode.clear();
+    _showMessage(product == null ? 'Product added' : 'Product updated');
   }
 
-  Future<void> _delete(BuildContext context, Product product) async {
+  Future<void> _delete(Product product) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -49,28 +101,80 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted) return;
 
-    await context.read<ProductProvider>().delete(product.barcodeNo);
-    if (context.mounted) _showMessage(context, 'Product deleted');
+    final provider = context.read<ProductProvider>();
+    await provider.delete(product.barcodeNo);
+    if (!mounted) return;
+    if (provider.searchedBarcode == null) _barcode.clear();
+    _showMessage('Product deleted');
   }
 
   @override
   Widget build(BuildContext context) {
-    final products = context.watch<ProductProvider>().products;
+    final provider = context.watch<ProductProvider>();
 
     return Scaffold(
+      // The search bar is at the top, so the keyboard never covers it.
+      resizeToAvoidBottomInset: false,
       appBar: AppBar(title: const Text('Products')),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Add product',
-        onPressed: () => _openForm(context),
+        onPressed: _openForm,
         child: const Icon(Icons.add),
       ),
-      body: SafeArea(child: _buildGrid(context, products)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildSearchBar(),
+            if (provider.searchedBarcode != null)
+              TextButton.icon(
+                onPressed: _showAll,
+                icon: const Icon(Icons.clear),
+                label: const Text('Show all products'),
+              ),
+            Expanded(child: _buildGrid(provider.products)),
+          ],
+        ),
+      ),
     );
   }
 
-  Widget _buildGrid(BuildContext context, List<Product> products) {
+  Widget _buildSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Expanded(
+            child: TextField(
+              key: const Key('search'),
+              controller: _barcode,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.search,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: InputDecoration(
+                labelText: 'Barcode',
+                errorText: _searchError,
+              ),
+              onChanged: (_) {
+                if (_searchError != null) setState(() => _searchError = null);
+              },
+              onSubmitted: (_) => _search(),
+            ),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
+            onPressed: _search,
+            child: const Text('Search'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGrid(List<Product> products) {
     if (products.isEmpty) {
       return const Center(
         child: Padding(
@@ -98,8 +202,8 @@ class HomeScreen extends StatelessWidget {
         final product = products[index];
         return _ProductCard(
           product: product,
-          onEdit: () => _openForm(context, product: product),
-          onDelete: () => _delete(context, product),
+          onEdit: () => _openForm(product: product),
+          onDelete: () => _delete(product),
         );
       },
     );
