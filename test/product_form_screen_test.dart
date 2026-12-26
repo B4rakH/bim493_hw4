@@ -82,6 +82,21 @@ void main() {
     expect(dao.insertCount, 0);
   });
 
+  testWidgets('error disappears after correcting the field', (tester) async {
+    await openForm(tester);
+    await save(tester);
+    await enter(tester, 'name', 'Milk');
+    await tester.pumpAndSettle();
+
+    expect(find.text('This field is required'), findsNWidgets(4));
+  });
+
+  testWidgets('form starts at the top of a tall screen', (tester) async {
+    await openForm(tester);
+
+    expect(tester.getTopLeft(find.byKey(const Key('barcode'))).dy, 56 + 16);
+  });
+
   testWidgets('spaces only counts as empty', (tester) async {
     await openForm(tester);
     await fillValidForm(tester);

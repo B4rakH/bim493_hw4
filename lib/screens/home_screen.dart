@@ -29,6 +29,9 @@ class _HomeScreenState extends State<HomeScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Closes the keyboard so it does not reopen after a dialog or form.
+  void _closeKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
+
   Future<void> _search() async {
     final barcode = _barcode.text;
     if (barcode.isEmpty) {
@@ -36,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    FocusScope.of(context).unfocus();
+    _closeKeyboard();
     final found = await context.read<ProductProvider>().search(barcode);
     if (found || !mounted) return;
 
@@ -68,6 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openForm({Product? product, String? initialBarcode}) async {
+    _closeKeyboard();
     final saved = await Navigator.push(
       context,
       MaterialPageRoute<bool>(
@@ -195,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
         mainAxisSpacing: 8,
         crossAxisSpacing: 8,
         // Cards grow with the system font size.
-        mainAxisExtent: 90 + MediaQuery.textScalerOf(context).scale(100),
+        mainAxisExtent: 70 + MediaQuery.textScalerOf(context).scale(100),
       ),
       itemCount: products.length,
       itemBuilder: (_, index) {
