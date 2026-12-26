@@ -1,3 +1,4 @@
+import 'package:bim493_hw4/models/product.dart';
 import 'package:bim493_hw4/providers/product_provider.dart';
 import 'package:bim493_hw4/screens/home_screen.dart';
 import 'package:bim493_hw4/screens/product_form_screen.dart';
@@ -16,6 +17,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(800, 1200),
     double textScale = 1,
+    TextScaler? textScaler,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -26,7 +28,13 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider(
         create: (_) => ProductProvider(dao)..load(),
-        child: const MaterialApp(home: HomeScreen()),
+        child: MaterialApp(
+          home: const HomeScreen(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+            child: child!,
+          ),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -118,6 +126,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('cards fit Android 14 large fonts', (tester) async {
+    dao = FakeProductDao([testProduct('111')]);
+    await openHome(tester, textScaler: const _Android14Scaler());
+
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Product'), findsOneWidget);
+  });
+
+  testWidgets('database error on delete shows message', (tester) async {
+    dao = _FailingDao([testProduct('111')]);
+    await openHome(tester);
+    await tester.tap(find.byTooltip('Delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not delete the product. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('Milk'), findsOneWidget);
+  });
+
+  testWidgets('database error on search shows message', (tester) async {
+    dao = _FailingDao([testProduct('111')]);
+    await openHome(tester);
+    await tester.enterText(find.byKey(const Key('search')), '111');
+    await tester.tap(find.text('Search'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not search products. Please try again.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('wide screen shows more columns', (tester) async {
     dao = FakeProductDao([
@@ -239,4 +285,25 @@ void main() {
       });
     }
   });
+}
+
+class _FailingDao extends FakeProductDao {
+  _FailingDao(super.initial);
+
+  @override
+  Future<Product?> findByBarcode(String barcodeNo) => throw Exception('error');
+
+  @override
+  Future<void> delete(String barcodeNo) => throw Exception('error');
+}
+
+/// Android 14 and later enlarge small text but leave large text unchanged.
+class _Android14Scaler extends TextScaler {
+  const _Android14Scaler();
+
+  @override
+  double scale(double fontSize) => fontSize < 30 ? fontSize * 2 : fontSize;
+
+  @override
+  double get textScaleFactor => 2;
 }

@@ -129,7 +129,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       error = 'Could not save the product. Please try again.';
     }
 
-    if (!mounted) return;
+    // Do nothing if the form was closed while saving.
+    if (!mounted || !ModalRoute.of(context)!.isCurrent) return;
     if (error == null) {
       Navigator.pop(context, true);
     } else {
