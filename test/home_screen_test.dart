@@ -137,4 +137,104 @@ void main() {
       lessThan(tester.getTopLeft(find.text('Bread')).dy),
     );
   });
+
+  group('search', () {
+    const notFound = 'Product not found. Would you like to add a new product?';
+    final searchField = find.byKey(const Key('search'));
+
+    setUp(() {
+      dao = FakeProductDao([
+        testProduct('111', name: 'Milk'),
+        testProduct('222', name: 'Bread'),
+      ]);
+    });
+
+    Future<void> search(WidgetTester tester, String barcode) async {
+      await tester.enterText(searchField, barcode);
+      await tester.tap(find.text('Search'));
+      await tester.pumpAndSettle();
+    }
+
+    String searchText(WidgetTester tester) =>
+        tester.widget<TextField>(searchField).controller!.text;
+
+    testWidgets('found barcode shows only that product', (tester) async {
+      await openHome(tester);
+      expect(find.text('Show all products'), findsNothing);
+
+      await search(tester, '111');
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.text('Bread'), findsNothing);
+
+      await tester.tap(find.text('Show all products'));
+      await tester.pumpAndSettle();
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.text('Bread'), findsOneWidget);
+      expect(searchText(tester), isEmpty);
+    });
+
+    testWidgets('keyboard search action works like the button', (tester) async {
+      await openHome(tester);
+      await tester.enterText(searchField, '111');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Bread'), findsNothing);
+    });
+
+    testWidgets('unknown barcode: No leaves the grid unchanged', (
+      tester,
+    ) async {
+      await openHome(tester);
+      await search(tester, '999');
+      expect(find.text(notFound), findsOneWidget);
+
+      await tester.tap(find.text('No'));
+      await tester.pumpAndSettle();
+      expect(find.text(notFound), findsNothing);
+      expect(find.text('Milk'), findsOneWidget);
+      expect(find.text('Bread'), findsOneWidget);
+    });
+
+    testWidgets('unknown barcode: Yes opens the add form', (tester) async {
+      await openHome(tester);
+      await search(tester, '00999');
+      await tester.tap(find.text('Yes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Add Product'), findsOneWidget);
+      expect(find.text('00999'), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('name')), 'Tea');
+      await tester.enterText(find.byKey(const Key('category')), 'Drinks');
+      await tester.enterText(find.byKey(const Key('unitPrice')), '40');
+      await tester.enterText(find.byKey(const Key('taxRate')), '10');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tea'), findsOneWidget);
+      expect(find.text('Milk'), findsOneWidget);
+      expect(searchText(tester), isEmpty);
+    });
+
+    testWidgets('empty search shows message until typing', (tester) async {
+      await openHome(tester);
+      await search(tester, '');
+      expect(find.text('Please enter a barcode'), findsOneWidget);
+
+      await tester.enterText(searchField, '1');
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter a barcode'), findsNothing);
+    });
+
+    for (final size in const [Size(320, 568), Size(812, 375)]) {
+      testWidgets('active search has no overflow at $size', (tester) async {
+        await openHome(tester, size: size, textScale: 2);
+        await search(tester, '111');
+
+        expect(find.text('Show all products'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
 }
