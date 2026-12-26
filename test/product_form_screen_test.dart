@@ -175,9 +175,11 @@ void main() {
   });
 
   testWidgets('double tap on Save inserts once', (tester) async {
+    dao = _SlowDao();
     await openForm(tester);
     await fillValidForm(tester);
     await tester.tap(find.text('Save'));
+    await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
 
@@ -235,4 +237,12 @@ void main() {
 class _FailingDao extends FakeProductDao {
   @override
   Future<void> insert(Product product) => throw Exception('disk full');
+}
+
+class _SlowDao extends FakeProductDao {
+  @override
+  Future<void> insert(Product product) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await super.insert(product);
+  }
 }
